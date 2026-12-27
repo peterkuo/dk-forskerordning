@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="DK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="dk-forskerordning — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Denmark Forskerordning 32.84% flat expat tax vs. ordinary Danish progressive tax calculator (2025–2026 rules, offline &amp; private).">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="dk-forskerordning">
-  <meta property="og:description" content="dk-forskerordning — a simple offline counter for phones, tablets and desktops.">
-  <title>dk-forskerordning</title>
+  <meta property="og:title" content="DK Expat Tax 32.84% (Denmark)">
+  <meta property="og:description" content="Compare Denmark's 32.84% flat expat tax (KSL § 48 E–F) against ordinary Danish progressive tax over 1–7 years.">
+  <title>DK Expat Tax 32.84%</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,28 +26,287 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">dk-forskerordning</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="topbar">
+      <div class="brand">
+        <div class="title-row">
+          <strong id="appTitle" data-text="appTitle">DK Expat Tax 32.84%</strong>
+          <span class="region-badge" data-text="regionBadge">DK · § 48 E–F</span>
+        </div>
+        <span class="ver-wrap" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg class="inline-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3z"/><path d="M12 9v5"/><circle cx="12" cy="17.2" r="1"/></svg>
+      <span data-text="lawReviewBanner">Tax year rates were scheduled for review after 2027-01-01. Please verify the latest official thresholds on skat.dk — estimation remains open.</span>
+    </div>
+
+    <nav class="mobile-tabs" role="tablist" aria-label="View sections">
+      <button id="tabCompare" type="button" class="tab-btn" role="tab" data-tab="compare" aria-selected="true" data-text="tabCompare">Overview</button>
+      <button id="tabBreakdown" type="button" class="tab-btn" role="tab" data-tab="breakdown" aria-selected="false" data-text="tabBreakdown">Breakdown</button>
+      <button id="tabHorizon" type="button" class="tab-btn" role="tab" data-tab="horizon" aria-selected="false" data-text="tabHorizon">7-Year Plan</button>
+    </nav>
+
+    <div class="workspace">
+      <div class="col-left">
+        <section id="salaryCard" class="card" data-panel="compare">
+          <div class="field">
+            <span class="label" data-text="taxYearLabel">Income year (beløbsgrænse)</span>
+            <div class="year-grid" role="group">
+              <button id="year2026Btn" type="button" class="seg-btn" data-year="2026" aria-pressed="true" data-text="year2026">2026 (min. 65,400 kr.)</button>
+              <button id="year2025Btn" type="button" class="seg-btn" data-year="2025" aria-pressed="false" data-text="year2025">2025 (min. 78,000 kr.)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="salaryInput" class="label" data-text="salaryLabel">Gross monthly salary (DKK)</label>
+            <div class="stepper">
+              <button id="salaryDown" type="button" aria-label="-2,000 DKK">−2k</button>
+              <div class="input-box">
+                <input id="salaryInput" size="1" type="number" inputmode="numeric" min="0" max="2000000" step="500" value="85000">
+                <span class="unit" dir="ltr">kr./mo</span>
+              </div>
+              <button id="salaryUp" type="button" aria-label="+2,000 DKK">+2k</button>
+            </div>
+            <div class="preset-row" role="group" aria-label="Quick salary examples">
+              <button type="button" class="preset-btn" data-preset="45000">45k</button>
+              <button type="button" class="preset-btn" data-preset="65400">65.4k</button>
+              <button type="button" class="preset-btn" data-preset="78000">78k</button>
+              <button type="button" class="preset-btn" data-preset="95000">95k</button>
+              <button type="button" class="preset-btn" data-preset="130000">130k</button>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="loadExampleBtn" type="button" class="btn-secondary">
+              <svg class="inline-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>
+              <span data-text="loadExample">Load Example</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-secondary">
+              <svg class="inline-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
+              <span data-text="printA4">Print A4</span>
+            </button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+          </div>
+        </section>
+
+        <section id="optionsCard" class="card" data-panel="breakdown">
+          <h2 class="card-title" data-text="optionsTitle">Municipal &amp; Scheme Options</h2>
+
+          <div class="field-split">
+            <div class="field">
+              <label for="kommuneInput" class="label" data-text="kommuneLabel">Municipal tax (Kommuneskat)</label>
+              <div class="input-box">
+                <input id="kommuneInput" size="1" type="number" inputmode="decimal" min="20" max="30" step="0.05" value="25.07">
+                <span class="unit" dir="ltr">%</span>
+              </div>
+              <small class="hint" data-text="kommuneHint">Avg ~25.07% (Copenhagen 23.5%)</small>
+            </div>
+
+            <div class="field">
+              <label for="yearsSelect" class="label" data-text="horizonLabel">Stay duration (up to 7 yrs)</label>
+              <select id="yearsSelect">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7" selected>7</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <button id="phdBtn" type="button" class="toggle-btn" aria-pressed="false">
+              <svg class="check-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="M7.5 12.5l3 3 6-6.5"/></svg>
+              <span data-text="phdLabel">Approved researcher (PhD — exempt from salary min.)</span>
+            </button>
+            <button id="churchBtn" type="button" class="toggle-btn" aria-pressed="false">
+              <svg class="check-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path class="tick" d="M7.5 12.5l3 3 6-6.5"/></svg>
+              <span data-text="churchLabel">Include church tax (Kirkeskat ~0.87%)</span>
+            </button>
+          </div>
+
+          <div class="date-row">
+            <div class="field">
+              <label for="startDateInput" class="label" data-text="startDateLabel">Contract start date</label>
+              <input id="startDateInput" size="1" type="date" value="2026-01-01" min="2015-01-01" max="2040-12-31">
+            </div>
+            <div class="date-end">
+              <span class="label" data-text="endDateLabel">84-month limit ends</span>
+              <strong id="endDateOutput" class="num" dir="ltr">2033-01-01</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-right">
+        <section id="verdictCard" class="card hero-card" data-panel="compare" aria-live="polite">
+          <div class="hero-top">
+            <div class="hero-title-group">
+              <span id="verdictLabel" class="label" data-text="verdictLabel">Net gain with 32.84% scheme</span>
+              <span id="eligibilityPill" class="status-pill">Eligible · ≥ 65,400 kr./mo</span>
+            </div>
+            <button id="share" type="button" class="share-pill" data-role="share">
+              <svg class="inline-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.7l6.8-3.4M8.6 13.3l6.8 3.4"/></svg>
+              <span data-text="share">Share comparison</span>
+            </button>
+          </div>
+
+          <div class="hero-metric-row">
+            <output id="monthlySavingsOut" class="hero-output num" dir="ltr">+0 kr.</output>
+            <span class="per-month" data-text="perMonth">/ month</span>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <span data-text="perYear">Annual difference</span>
+              <strong id="annualSavingsOut" class="num" dir="ltr">+0 kr.</strong>
+            </div>
+            <div class="kpi-cell">
+              <span id="cumSavingsLabel">7-yr cumulative difference</span>
+              <strong id="cumSavingsOut" class="num accent-text" dir="ltr">+0 kr.</strong>
+            </div>
+            <div class="kpi-cell">
+              <span data-text="forskerRateLabel">32.84% flat</span>
+              <strong id="forskerRateOut" class="num" dir="ltr">32.84%</strong>
+            </div>
+            <div class="kpi-cell">
+              <span data-text="ordinaryRateLabel">Ordinary eff.</span>
+              <strong id="ordinaryRateOut" class="num" dir="ltr">0.0%</strong>
+            </div>
+          </div>
+
+          <p id="thresholdNote" class="threshold-note"></p>
+          <p id="breakEvenNote" class="breakeven-note"></p>
+        </section>
+
+        <section id="breakdownCard" class="card" data-panel="breakdown">
+          <h2 class="card-title" data-text="breakdownTitle">Side-by-Side Annual &amp; Monthly Breakdown</h2>
+          <div class="table-wrap">
+            <table class="cmp-table">
+              <thead>
+                <tr>
+                  <th data-text="colItem">Component</th>
+                  <th class="num" data-text="colForsker">32.84% Flat</th>
+                  <th class="num" data-text="colOrdinary">Ordinary Tax</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-text="rowGross">Gross salary</td>
+                  <td id="fGross" class="num" dir="ltr">0</td>
+                  <td id="oGross" class="num" dir="ltr">0</td>
+                </tr>
+                <tr>
+                  <td data-text="rowAmBidrag">AM-bidrag (8%)</td>
+                  <td id="fAm" class="num" dir="ltr">0</td>
+                  <td id="oAm" class="num" dir="ltr">0</td>
+                </tr>
+                <tr>
+                  <td data-text="rowAllowances">Allowances (Person + Beskæftigelse)</td>
+                  <td id="fAllow" class="num" dir="ltr">0</td>
+                  <td id="oAllow" class="num" dir="ltr">0</td>
+                </tr>
+                <tr>
+                  <td data-text="rowFlatTax">27% flat A-tax (§ 48 E)</td>
+                  <td id="fFlat" class="num" dir="ltr">0</td>
+                  <td id="oFlat" class="num" dir="ltr">—</td>
+                </tr>
+                <tr>
+                  <td data-text="rowStateTax">State tax (Bund / Mellem / Top)</td>
+                  <td id="fState" class="num" dir="ltr">—</td>
+                  <td id="oState" class="num" dir="ltr">0</td>
+                </tr>
+                <tr>
+                  <td data-text="rowKommuneTax">Municipal + church tax</td>
+                  <td id="fKommune" class="num" dir="ltr">—</td>
+                  <td id="oKommune" class="num" dir="ltr">0</td>
+                </tr>
+                <tr class="total-row">
+                  <td data-text="rowTotalTax">Total annual tax</td>
+                  <td id="fTotalTax" class="num" dir="ltr">0</td>
+                  <td id="oTotalTax" class="num" dir="ltr">0</td>
+                </tr>
+                <tr>
+                  <td data-text="rowEffective">Effective tax rate</td>
+                  <td id="fEffRate" class="num" dir="ltr">32.84%</td>
+                  <td id="oEffRate" class="num" dir="ltr">0.00%</td>
+                </tr>
+                <tr class="net-row">
+                  <td data-text="rowNetYear">Net take-home / year</td>
+                  <td id="fNetYear" class="num accent-text" dir="ltr">0</td>
+                  <td id="oNetYear" class="num" dir="ltr">0</td>
+                </tr>
+                <tr class="net-row">
+                  <td data-text="rowNetMonth">Net take-home / month</td>
+                  <td id="fNetMonth" class="num accent-text" dir="ltr">0</td>
+                  <td id="oNetMonth" class="num" dir="ltr">0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="horizonCard" class="card" data-panel="horizon">
+          <div class="horizon-head">
+            <div>
+              <h2 id="horizonTitle" class="card-title">7-Year Take-Home Comparison</h2>
+              <p id="horizonSub" class="hint">Cumulative net pay over 7 years (84 months)</p>
+            </div>
+            <strong id="horizonDiffBadge" class="horizon-diff num" dir="ltr">+0 kr.</strong>
+          </div>
+
+          <div class="bar-group">
+            <div class="bar-row">
+              <div class="bar-label">
+                <span data-text="barForsker">Forskerordning 32.84%</span>
+                <strong id="barForskerVal" class="num" dir="ltr">0 kr.</strong>
+              </div>
+              <div class="bar-track"><div id="barForskerFill" class="bar-fill accent-fill"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-label">
+                <span data-text="barOrdinary">Ordinary Danish Tax</span>
+                <strong id="barOrdinaryVal" class="num" dir="ltr">0 kr.</strong>
+              </div>
+              <div class="bar-track"><div id="barOrdinaryFill" class="bar-fill muted-fill"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort">Local estimate only (2025–2026 rules, Skattestyrelsen / KSL § 48 E–F) — not formal legal or tax advice.</p>
+      </div>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
     <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
     <div class="lang-row">
       <label for="language" data-text="language">Language</label>
       <select id="language" aria-label="Language"></select>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Denmark § 48 E–F Rules (2025–2026)</h3>
+      <p data-text="rulesBody1"></p>
+      <p data-text="rulesBody2"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,6 +328,7 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
@@ -77,6 +338,10 @@
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

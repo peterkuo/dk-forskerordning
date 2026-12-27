@@ -2,14 +2,23 @@
 
 const el = id => document.getElementById(id);
 const storageKey = 'dk-forskerordning.language';
+const stateStorageKey = 'dk-forskerordning.state';
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+const mainEl = document.querySelector('main');
+
 let toastTimer = 0;
-function showToast(message, durationMs = 1800) {
-  if (!toast) return;
+let undoSnapshot = null;
+
+function showToast(message, durationMs = 2200, undoState = null) {
+  if (!toast || !toastText) return;
   clearTimeout(toastTimer);
-  toast.textContent = String(message ?? '');
+  toastText.textContent = String(message ?? '');
+  undoSnapshot = undoState ? { ...undoState } : null;
+  if (undoBtn) undoBtn.hidden = !undoSnapshot;
   if (typeof toast.showPopover === 'function') {
     try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
     try { toast.showPopover(); } catch {}
@@ -17,26 +26,202 @@ function showToast(message, durationMs = 1800) {
   toast.classList.add('show');
   toastTimer = setTimeout(() => {
     toast.classList.remove('show');
+    undoSnapshot = null;
+    if (undoBtn) undoBtn.hidden = true;
     if (typeof toast.hidePopover === 'function') {
       try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
     }
   }, durationMs);
 }
+
 let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
 try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
 el('version').textContent = RELEASE;
 language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name,code));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+const DEFAULT_STATE = Object.freeze({
+  taxYear: '2026',
+  monthlyGrossDkk: 85000,
+  kommunePct: 25.07,
+  includeChurch: false,
+  isPhdExempt: false,
+  years: 7,
+  startDate: '2026-01-01'
+});
+
+function loadInitialState() {
+  const fromHash = decodeShareHash(location.hash);
+  if (fromHash) return fromHash;
+  try {
+    const saved = localStorage.getItem(stateStorageKey);
+    if (saved) return normalizeConfig(JSON.parse(saved));
+  } catch {}
+  return normalizeConfig(DEFAULT_STATE);
+}
+
+let state = loadInitialState();
+let mobileTab = 'compare';
+let lastEval = null;
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function fmtKr(ore, withSign = false) {
+  const dkk = Math.round(ore / 100);
+  const abs = Math.abs(dkk);
+  const lang = currentLang();
+  const formatted = new Intl.NumberFormat(lang === 'da' ? 'da-DK' : 'en-US').format(abs);
+  const prefix = dkk < 0 ? '−' : (withSign && dkk > 0 ? '+' : '');
+  return `${prefix}${formatted} kr.`;
+}
+
+function fmtNum(val) {
+  const lang = currentLang();
+  return new Intl.NumberFormat(lang === 'da' ? 'da-DK' : 'en-US').format(Math.round(val));
+}
+
+function fmtPct(val) {
+  return `${val.toFixed(2)}%`;
+}
+
+function saveState() {
+  try { localStorage.setItem(stateStorageKey, JSON.stringify(state)); } catch {}
+}
+
+function setMobileTab(tab) {
+  mobileTab = ['compare', 'breakdown', 'horizon'].includes(tab) ? tab : 'compare';
+  if (mainEl) mainEl.dataset.mobileTab = mobileTab;
+  for (const btn of document.querySelectorAll('.tab-btn')) {
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === mobileTab));
+  }
+}
+
+function syncControls() {
+  el('year2026Btn').setAttribute('aria-pressed', String(state.taxYear === '2026'));
+  el('year2025Btn').setAttribute('aria-pressed', String(state.taxYear === '2025'));
+
+  const salInput = el('salaryInput');
+  if (document.activeElement !== salInput) salInput.value = String(state.monthlyGrossDkk);
+
+  for (const btn of document.querySelectorAll('.preset-btn')) {
+    btn.setAttribute('aria-pressed', String(Number(btn.dataset.preset) === state.monthlyGrossDkk));
+  }
+
+  const komInput = el('kommuneInput');
+  if (document.activeElement !== komInput) komInput.value = String(state.kommunePct);
+
+  el('yearsSelect').value = String(state.years);
+  el('phdBtn').setAttribute('aria-pressed', String(state.isPhdExempt));
+  el('churchBtn').setAttribute('aria-pressed', String(state.includeChurch));
+  el('startDateInput').value = state.startDate;
+}
+
+function renderCalculation() {
+  const t = messages[currentLang()];
+  const res = evaluateComparison(state);
+  lastEval = res;
+
+  const banner = el('lawReviewBanner');
+  if (banner) banner.hidden = !isLawReviewDue();
+
+  const { forsker, ordinary } = res;
+  const isGain = res.monthlySavingsOre >= 0;
+
+  el('verdictLabel').textContent = isGain ? t.verdictLabel : t.verdictLossLabel;
+  const mOut = el('monthlySavingsOut');
+  mOut.textContent = fmtKr(res.monthlySavingsOre, true);
+  mOut.classList.toggle('is-loss', !isGain);
+
+  el('annualSavingsOut').textContent = fmtKr(res.annualSavingsOre, true);
+  el('cumSavingsLabel').textContent = t.cumSavingsLabel.replace('{n}', String(state.years));
+  el('cumSavingsOut').textContent = fmtKr(res.cumulativeSavingsOre, true);
+  el('forskerRateOut').textContent = fmtPct(forsker.effectiveRatePct);
+  el('ordinaryRateOut').textContent = fmtPct(ordinary.effectiveRatePct);
+
+  const minDkk = fmtNum(forsker.thresholdMonthlyOre / 100);
+  const pill = el('eligibilityPill');
+  pill.classList.toggle('is-warn', !forsker.eligible);
+  if (forsker.isPhdExempt) {
+    pill.textContent = t.statusPhdExempt;
+    el('thresholdNote').textContent = t.thresholdNotePhd.replace('{min}', minDkk);
+  } else if (forsker.meetsSalaryThreshold) {
+    pill.textContent = t.statusEligible.replace('{min}', minDkk);
+    el('thresholdNote').textContent = t.thresholdNoteOk
+      .replace('{year}', state.taxYear)
+      .replace('{min}', minDkk);
+  } else {
+    pill.textContent = t.statusBelow.replace('{min}', minDkk);
+    const diffDkk = fmtNum(forsker.shortfallMonthlyOre / 100);
+    el('thresholdNote').textContent = t.thresholdNoteBelow
+      .replace('{diff}', diffDkk)
+      .replace('{year}', state.taxYear);
+  }
+
+  const beEl = el('breakEvenNote');
+  if (res.breakEvenMonthlyDkk) {
+    beEl.textContent = t.breakEvenHint.replace('{be}', fmtNum(res.breakEvenMonthlyDkk));
+    beEl.hidden = false;
+  } else {
+    beEl.hidden = true;
+  }
+
+  el('endDateOutput').textContent = res.schemeEndDate;
+
+  // Breakdown table
+  el('fGross').textContent = fmtKr(forsker.annualGrossOre);
+  el('oGross').textContent = fmtKr(ordinary.annualGrossOre);
+  el('fAm').textContent = fmtKr(forsker.amBidragOre);
+  el('oAm').textContent = fmtKr(ordinary.amBidragOre);
+  el('fAllow').textContent = fmtKr(0);
+  el('oAllow').textContent = fmtKr(ordinary.personfradragOre + ordinary.beskFradragOre);
+  el('fFlat').textContent = fmtKr(forsker.flatTaxOre);
+  el('oFlat').textContent = '—';
+  el('fState').textContent = '—';
+  el('oState').textContent = fmtKr(ordinary.stateTaxOre);
+  el('fKommune').textContent = '—';
+  el('oKommune').textContent = fmtKr(ordinary.kommuneSkatOre + ordinary.kirkeSkatOre);
+  el('fTotalTax').textContent = fmtKr(forsker.totalTaxOre);
+  el('oTotalTax').textContent = fmtKr(ordinary.totalTaxOre);
+  el('fEffRate').textContent = fmtPct(forsker.effectiveRatePct);
+  el('oEffRate').textContent = fmtPct(ordinary.effectiveRatePct);
+  el('fNetYear').textContent = fmtKr(forsker.annualNetOre);
+  el('oNetYear').textContent = fmtKr(ordinary.annualNetOre);
+  el('fNetMonth').textContent = fmtKr(forsker.monthlyNetOre);
+  el('oNetMonth').textContent = fmtKr(ordinary.monthlyNetOre);
+
+  // Horizon comparison bars
+  el('horizonTitle').textContent = t.horizonTitle.replace('{n}', String(state.years));
+  el('horizonSub').textContent = t.horizonSub
+    .replace('{n}', String(state.years))
+    .replace('{months}', String(state.years * 12));
+  el('horizonDiffBadge').textContent = fmtKr(res.cumulativeSavingsOre, true);
+  el('barForskerVal').textContent = fmtKr(res.cumulativeForskerNetOre);
+  el('barOrdinaryVal').textContent = fmtKr(res.cumulativeOrdinaryNetOre);
+
+  const maxNet = Math.max(1, res.cumulativeForskerNetOre, res.cumulativeOrdinaryNetOre);
+  el('barForskerFill').style.width = `${Math.round((res.cumulativeForskerNetOre / maxNet) * 100)}%`;
+  el('barOrdinaryFill').style.width = `${Math.round((res.cumulativeOrdinaryNetOre / maxNet) * 100)}%`;
+}
 
 function translate() {
-  const code = choice || detectLanguage(navigator.languages, navigator.language);
+  const code = currentLang();
   const t = messages[code];
   document.documentElement.lang = code;
-  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dir = 'ltr';
   language.options[0].textContent = t.auto;
   language.value = choice || 'auto';
-  for (const id of ['language','help','close']) el(id).setAttribute('aria-label',t[id]);
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
   for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
+  document.title = t.appTitle;
+
+  const ySelect = el('yearsSelect');
+  for (const opt of ySelect.options) {
+    const n = Number(opt.value);
+    opt.textContent = (n === 1 ? t.yearUnit : t.yearsUnit).replace('{n}', String(n));
+  }
+
   const moreApps = el('moreApps');
   if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
   const fb = el('feedback');
@@ -45,7 +230,16 @@ function translate() {
     const params = new URLSearchParams({ app: 'dk-forskerordning', v: ver, lang: code });
     fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
   }
+  renderCalculation();
 }
+
+function updateState(patch) {
+  state = normalizeConfig({ ...state, ...patch });
+  saveState();
+  syncControls();
+  renderCalculation();
+}
+
 language.onchange = () => {
   choice = matchLanguage(language.value);
   try {
@@ -55,24 +249,112 @@ language.onchange = () => {
   if (location.protocol !== 'file:') {
     const url = new URL(location.href);
     url.searchParams.delete('lang');
-    history.replaceState(null,'',url);
+    history.replaceState(null, '', url);
   }
   translate();
 };
-window.addEventListener('languagechange',()=>{ if (!choice) translate(); });
+
+window.addEventListener('languagechange', () => { if (!choice) translate(); });
 el('help').onclick = () => dialog.showModal();
+
+// Mobile tabs
+for (const btn of document.querySelectorAll('.tab-btn')) {
+  btn.onclick = () => setMobileTab(btn.dataset.tab);
+}
+
+// Year selector
+el('year2026Btn').onclick = () => updateState({ taxYear: '2026' });
+el('year2025Btn').onclick = () => updateState({ taxYear: '2025' });
+
+// Salary controls
+el('salaryInput').oninput = e => {
+  const val = e.target.value;
+  if (val === '') return;
+  updateState({ monthlyGrossDkk: Number(val) });
+};
+el('salaryInput').onblur = () => syncControls();
+el('salaryDown').onclick = () => updateState({ monthlyGrossDkk: Math.max(0, state.monthlyGrossDkk - 2000) });
+el('salaryUp').onclick = () => updateState({ monthlyGrossDkk: state.monthlyGrossDkk + 2000 });
+
+for (const btn of document.querySelectorAll('.preset-btn')) {
+  btn.onclick = () => updateState({ monthlyGrossDkk: Number(btn.dataset.preset) });
+}
+
+// Municipal & Scheme options
+el('kommuneInput').oninput = e => {
+  const val = e.target.value;
+  if (val === '') return;
+  updateState({ kommunePct: Number(val) });
+};
+el('kommuneInput').onblur = () => syncControls();
+el('yearsSelect').onchange = e => updateState({ years: Number(e.target.value) });
+el('phdBtn').onclick = () => updateState({ isPhdExempt: !state.isPhdExempt });
+el('churchBtn').onclick = () => updateState({ includeChurch: !state.includeChurch });
+el('startDateInput').onchange = e => updateState({ startDate: e.target.value });
+
+// Actions
+el('loadExampleBtn').onclick = () => {
+  const prev = { ...state };
+  updateState({
+    taxYear: '2026',
+    monthlyGrossDkk: 115000,
+    kommunePct: 23.5,
+    includeChurch: false,
+    isPhdExempt: false,
+    years: 7,
+    startDate: '2026-01-01'
+  });
+  showToast(messages[currentLang()].exampleLoaded, 3200, prev);
+};
+
+el('resetBtn').onclick = () => {
+  const prev = { ...state };
+  updateState({
+    taxYear: '2026',
+    monthlyGrossDkk: 65400,
+    kommunePct: 25.07,
+    includeChurch: false,
+    isPhdExempt: false,
+    years: 7,
+    startDate: '2026-01-01'
+  });
+  showToast(messages[currentLang()].resetDone, 3200, prev);
+};
+
+el('printBtn').onclick = () => {
+  if (typeof window.print === 'function') window.print();
+};
+
+if (undoBtn) {
+  undoBtn.onclick = () => {
+    if (!undoSnapshot) return;
+    const restore = undoSnapshot;
+    undoSnapshot = null;
+    updateState(restore);
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  };
+}
+
+// R053 Share button with summary + privacy-safe hash URL
 const shareBtn = el('share');
 if (shareBtn) {
-  // For result/interactive apps, move #share to the main page and include a readable summary (R053/R102).
   shareBtn.onclick = async () => {
-    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    const code = currentLang();
     const t = messages[code];
-    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-    const title = document.title;
-    const summary = url ? `${title} — ${url}` : title;
+    const hash = encodeShareHash(state);
+    const baseUrl = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+    const shareUrl = baseUrl ? baseUrl + hash : '';
+    const monthlyGain = lastEval ? fmtKr(lastEval.monthlySavingsOre, true) : '';
+    const cumGain = lastEval ? fmtKr(lastEval.cumulativeSavingsOre, true) : '';
+    const summaryText = `${t.appTitle} (${state.taxYear}, ${fmtNum(state.monthlyGrossDkk)} kr./mo): ${monthlyGain}/mo | ${state.years}y: ${cumGain}` +
+      (shareUrl ? `\n${shareUrl}` : '');
+
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share(url ? { title, text: title, url } : { title, text: title });
+        await navigator.share(shareUrl ? { title: t.appTitle, text: summaryText, url: shareUrl } : { title: t.appTitle, text: summaryText });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -80,14 +362,14 @@ if (shareBtn) {
     }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
-        await navigator.clipboard.writeText(summary);
+        await navigator.clipboard.writeText(summaryText);
         showToast(t.shareCopied);
         return;
       } catch {}
     }
     try {
       const area = document.createElement('textarea');
-      area.value = summary;
+      area.value = summaryText;
       area.setAttribute('readonly', '');
       area.style.position = 'fixed';
       area.style.opacity = '0';
@@ -101,11 +383,7 @@ if (shareBtn) {
     }
   };
 }
-translate();
 
-// Replace this demo with the actual tool.
-let count = 0;
-const show = n => { count = n; el('value').textContent = String(n); };
-el('add').onclick = () => show(count + 1);
-el('subtract').onclick = () => show(count - 1);
-el('reset').onclick = () => show(0);
+setMobileTab('compare');
+syncControls();
+translate();

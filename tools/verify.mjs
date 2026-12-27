@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,70 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A)-class DK-only da + en languages, complete labels and primary language fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['da', 'en']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['da-DK', 'en-US']), 'da');
+  assert.equal(detectLanguage(['en-GB', 'da']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'da']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'da']), 'en');
+  assert.equal(detectLanguage([], 'da'), 'da');
+});
+
+test('LAW_META, R127 header hygiene, R130 reviewDue & DK § 48 E-F integer øre accuracy', () => {
+  const indexHtml = read('index.html');
+  assert.match(indexHtml, /<html[^>]*data-region="DK"/);
+  assert.match(indexHtml, /<dialog\b[\s\S]*?id="language"[\s\S]*?<\/dialog>/);
+  assert.doesNotMatch(indexHtml.match(/<header\b[\s\S]*?<\/header>/i)[0], /id="language"/);
+
+  assert.equal(calc.LAW_META.region, 'DK');
+  for (const k of ['region', 'taxYear', 'effectiveFrom', 'reviewDue', 'authority', 'officialUrl']) {
+    assert.ok(String(calc.LAW_META[k] || '').trim(), 'LAW_META.' + k);
+  }
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2026, 11, 28))), false);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2027, 0, 1))), true);
+
+  // 32.84% flat tax exact integer øre conservation
+  const f85 = calc.calculateForskerordning(8_500_000, '2026', false);
+  assert.equal(f85.annualGrossOre, 102_000_000);
+  assert.equal(f85.amBidragOre, 8_160_000);
+  assert.equal(f85.flatTaxOre, 25_336_800);
+  assert.equal(f85.totalTaxOre, 33_496_800);
+  assert.equal(f85.amBidragOre + f85.flatTaxOre + f85.annualNetOre, f85.annualGrossOre);
+  assert.equal(Number(f85.effectiveRatePct.toFixed(2)), 32.84);
+  assert.equal(f85.eligible, true);
+
+  // 2025 (78,000 kr.) vs 2026 (65,400 kr.) thresholds & PhD exemption
+  assert.equal(calc.calculateForskerordning(7_000_000, '2026', false).eligible, true);
+  assert.equal(calc.calculateForskerordning(7_000_000, '2025', false).eligible, false);
+  assert.equal(calc.calculateForskerordning(7_000_000, '2025', false).shortfallMonthlyOre, 800_000);
+  assert.equal(calc.calculateForskerordning(4_500_000, '2026', true).eligible, true);
+
+  // Boundary values & Date.UTC 84-month end date (incl. leap year clamping)
+  assert.equal(calc.clampMonthlyDkk(-100), 0);
+  assert.equal(calc.clampMonthlyDkk(NaN, 65400), 65400);
+  assert.equal(calc.computeSchemeEndDate('2026-01-01'), '2033-01-01');
+  assert.equal(calc.computeSchemeEndDate('2024-02-29'), '2031-02-28');
+
+  // Ordinary tax & share hash round-trip
+  assert.equal(calc.TAX_YEARS['2025'].personfradragOre, 5_160_000);
+  const cmp = calc.evaluateComparison({ taxYear: '2026', monthlyGrossDkk: 85000, kommunePct: 25.07, includeChurch: false, isPhdExempt: false, years: 7, startDate: '2026-01-01' });
+  assert.ok(cmp.annualSavingsOre > 0);
+  assert.equal(cmp.ordinary.totalTaxOre + cmp.ordinary.annualNetOre, cmp.ordinary.annualGrossOre);
+  assert.equal(cmp.cumulativeSavingsOre, cmp.annualSavingsOre * 7);
+
+  // 2026 skråt skatteloft (44.57% for bund + mellem + kommune)
+  const highKommune = calc.calculateOrdinaryTax(10_000_000, '2026', 27.0, false);
+  // bund 12.01% + kommune 27.00% = 39.01%, leaving 5.56% cap for mellemskat (instead of 7.50%)
+  const expectedMellemBase = highKommune.afterAmOre - 64_120_000;
+  assert.equal(highKommune.mellemSkatOre, Math.round((expectedMellemBase * 556) / 10000));
+
+  const hash = calc.encodeShareHash(cmp.config);
+  assert.deepEqual(calc.decodeShareHash(hash), cmp.config);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +161,10 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
+  assert.equal(messages.en.checkUpdate, 'Check for updates and install');
+  assert.equal(messages.da.checkUpdate, 'Tjek for opdateringer og installer');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
+  assert.match(messages.da.fixedVersion, /opdaterer aldrig sig selv/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -200,12 +255,9 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
+  assert.equal(Object.keys(names).length, 18);
   validateDirectoryNames(names);
 });
 

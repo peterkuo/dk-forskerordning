@@ -1,41 +1,44 @@
-# dk-forskerordning 接手紀錄
+# HANDOFF — `dk-forskerordning` (`DK Expat Tax 32.84%`)
 
-## 施工前查核與適用條件
+## 基本檔案狀態
+- **Slug / 資料夾**：`dk-forskerordning`（`C:\projects\webApp\dk-forskerordning`）
+- **顯示名稱**：`DK Expat Tax 32.84%`（中文：`丹麥外籍專家 32.84% 平稅`）
+- **版本**：`v001 · Beta`（`version.js`: `const RELEASE = 'v001';`）
+- **地區分類**：`(A)` 類硬法規地區限定 App，`data-region="DK"`（Denmark / 丹麥）
+- **語系**：Beta 期採雙語 `['da', 'en']`（非 `da`/`en` 首選回退 `en`），`#language` 收折於「？」彈窗頂端（`R127`）；`tools/directory-names.json` 已補齊 18 語系並註明適用地區。
+- **發布狀態**：已完成本機獨立 Git 初始化與乾淨 `git commit`，**待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`**（依 `R162` + `R181` 單線解耦）。
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+## 驗收與評審團 2.1 紀錄
+- **評審團 2.1（第 1 輪）**：87 / 100（發現 2025 Personfradrag 應為 51,600 kr.、2026 Mellemskat 應套用 44.57% skråt skatteloft、`#disclaimerShort` 需常駐右欄可見、`.field-split` 對齊與 KPI 不截字，已全數修正）。
+- **評審團 2.1（第 2 輪複驗）**：**95 / 100**，**零 P0、零 P1**，底線燈號 `R105 / R110 / R099+R127 / R053 / R130` 全數 **Pass**（並於最終收尾順手補齊兩項 P2 微調：`@media print` 強制隱藏 `.law-banner[hidden]` 與 `#ordinaryRateOut` 統一為 2 位小數）。
+- **雙端實測**：
+  - 桌機 `1280×800`：`shRatio = 1.141`、雙欄一屏、零水平溢位（`scrollWidth = 1265`）。
+  - 手機 `390×844`：`<header>` 高度 `46px`（≤ 56px）、3 語意分頁（Overview `shRatio = 1.000` / Breakdown `1.397` / 7-Year Plan `1.000`）、零水平溢位（`scrollWidth = 390`）。
+- **自動化防線**：`verify.mjs`（20/20 Pass）、`stability-lint.mjs --strict`（0 error / 0 warn）、`stability-smoke.mjs`（8/8 gates Pass）。
 
-## 預覽編號
+## 公開清單 18 語系一句話自然簡介草稿（R040）
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+| 語系 | 公開名稱 (`tools/directory-names.json`) | 一句話簡介草稿 |
+| --- | --- | --- |
+| `en` | DK Expat Tax 32.84% (Denmark) | Compare Denmark's 32.84% flat expat tax (§ 48 E–F) against ordinary progressive tax over 1–7 years. |
+| `zh-TW` | 丹麥外籍專家 32.84% 平稅（丹麥） | 試算並比較丹麥 32.84% 外籍專家平稅（§ 48 E–F）與一般累進所得稅 1 至 7 年淨領差異。 |
+| `zh-CN` | 丹麦外籍专家 32.84% 平税（丹麦） | 试算并比较丹麦 32.84% 外籍专家平税（§ 48 E–F）与一般累进所得税 1 至 7 年净领差异。 |
+| `ja` | デンマーク研究者税制 32.84%（デンマーク） | デンマークの外国人研究者向け一律32.84%税制（§ 48 E–F）と通常累進課税の1〜7年手取りを比較します。 |
+| `ko` | 덴마크 외국인 32.84% 단일세（덴마크） | 덴마크 외국인 전문가 32.84% 단일세(§ 48 E–F)와 일반 누진소득세의 1~7년 실수령액을 비교합니다. |
+| `es` | Impuesto Expat DK 32,84% (Dinamarca) | Compara el impuesto fijo del 32,84% para expatriados en Dinamarca (§ 48 E–F) frente al IRPF progresivo en 1–7 años. |
+| `pt` | Imposto Expat DK 32,84% (Dinamarca) | Compare a alíquota fixa de 32,84% para expatriados na Dinamarca (§ 48 E–F) com o imposto progressivo em 1–7 anos. |
+| `fr` | Impôt Expat DK 32,84 % (Danemark) | Comparez l'impôt forfaitaire de 32,84 % au Danemark (§ 48 E–F) à l'impôt progressif ordinaire sur 1 à 7 ans. |
+| `de` | DK Expat-Steuer 32,84 % (Dänemark) | Vergleichen Sie Dänemarks pauschale 32,84 %-Expat-Steuer (§ 48 E–F) mit der regulären Einkommensteuer über 1–7 Jahre. |
+| `it` | Tassa Expat DK 32,84% (Danimarca) | Confronta l'aliquota fissa del 32,84% per espatriati in Danimarca (§ 48 E–F) con l'imposta progressiva su 1–7 anni. |
+| `ru` | Налог экспатов Дании 32,84% (Дания) | Сравните фиксированный налог 32,84% в Дании (§ 48 E–F) с обычным прогрессивным налогом за 1–7 лет. |
+| `tr` | Danimarka Uzman Vergisi %32,84 (Danimarka) | Danimarka'daki %32,84 sabit uzman vergisini (§ 48 E–F) 1–7 yıllık olağan artan oranlı gelir vergisiyle karşılaştırın. |
+| `ar` | ضريبة المغتربين الدنمارك 32.84% (الدنمارك) | قارن الضريبة الثابتة 32.84% للمغتربين في الدنمارك (§ 48 E–F) مع الضريبة التصاعدية العادية لمدة 1–7 سنوات. |
+| `hi` | डेनमार्क प्रवासी कर 32.84% (डेनमार्क) | डेनमार्क के 32.84% फ्लैट प्रवासी कर (§ 48 E–F) की तुलना 1–7 वर्षों के सामान्य प्रगतिशील कर से करें। |
+| `bn` | ডেনমার্ক প্রবাসী কর ৩২.৮৪% (ডেনমার্ক) | ডেনমার্কের ৩২.৮৪% ফ্ল্যাট প্রবাসী কর (§ 48 E–F)-এর সাথে ১–৭ বছরের সাধারণ প্রগতিশীল করের তুলনা করুন। |
+| `id` | Pajak Ekspat DK 32,84% (Denmark) | Bandingkan pajak tetap ekspatriat 32,84% di Denmark (§ 48 E–F) dengan pajak progresif biasa selama 1–7 tahun. |
+| `vi` | Thuế Chuyên gia Đan Mạch 32,84% (Đan Mạch) | So sánh thuế suất cố định 32,84% tại Đan Mạch (§ 48 E–F) với thuế thu nhập lũy tiến thông thường trong 1–7 năm. |
+| `th` | ภาษีผู้เชี่ยวชาญเดนมาร์ก 32.84% (เดนมาร์ก) | เปรียบเทียบภาษีอัตราคงที่ 32.84% ของเดนมาร์ก (§ 48 E–F) กับภาษีเงินได้อัตราก้าวหน้าปกติในระยะ 1–7 ปี |
 
-## 歷史版本
-
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
-
-## 正式站瀏覽統計
-
-- 使用 taione 的 GoatCounter，限定正式站 /dk-forskerordning/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
-
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 dk-forskerordning 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+## 後續轉正待辦（摘除 `Beta` 前）
+1. 依 `languages.md` 補齊 `locales.js` 全 18 語系 UI 翻譯（含阿拉伯文 RTL 實測）。
+2. 依 `PERSONA-QA.md` 完成假人驗貨並檢查 2027-01-01 後最新 Skattestyrelsen 門檻公告。
