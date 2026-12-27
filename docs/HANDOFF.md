@@ -42,3 +42,11 @@
 ## 後續轉正待辦（摘除 `Beta` 前）
 1. 依 `languages.md` 補齊 `locales.js` 全 18 語系 UI 翻譯（含阿拉伯文 RTL 實測）。
 2. 依 `PERSONA-QA.md` 完成假人驗貨並檢查 2027-01-01 後最新 Skattestyrelsen 門檻公告。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T20:05:52.210Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/dk-forskerordning（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/dk-forskerordning/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs dk-forskerordning --sync --queue` 投遞至 `webApps` 待合批收錄。
