@@ -1,0 +1,718 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "dk-forskerordning",
+  "cases": [
+    {
+      "id": "DK-LAW-SPEC-C1-2026-FLOOR-65400",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "monthlyGrossDkk": "65400",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "meetsSalaryThreshold": true,
+        "shortfallMonthlyOre": "0",
+        "fMonthlyAmOre": "523200",
+        "fMonthlyFlatTaxOre": "1624536",
+        "fMonthlyTotalTaxOre": "2147736",
+        "fMonthlyNetOre": "4392264",
+        "fAnnualTotalTaxOre": "25772832",
+        "fAnnualNetOre": "52707168"
+      },
+      "derivation": [
+        "2026 minimum monthly gross salary for high_earner track = DKK 65,400.00 (6,540,000 øre) -> eligible = true, shortfall = 0",
+        "AM-bidrag (8%): 65,400.00 * 0.08 = DKK 5,232.00 (523,200 øre)",
+        "After AM: 65,400.00 - 5,232.00 = DKK 60,168.00",
+        "Flat A-tax (27%): 60,168.00 * 0.27 = DKK 16,245.36 (1,624,536 øre)",
+        "Total monthly tax = 5,232.00 + 16,245.36 = DKK 21,477.36 (2,147,736 øre)",
+        "Net monthly pay = 65,400.00 - 21,477.36 = DKK 43,922.64 (4,392,264 øre)"
+      ]
+    },
+    {
+      "id": "DK-LAW-SPEC-C2-2026-BELOW-60000",
+      "kind": "eligibility",
+      "origin": "official-example",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "monthlyGrossDkk": "60000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": false,
+        "meetsSalaryThreshold": false,
+        "shortfallMonthlyOre": "540000",
+        "fMonthlyTotalTaxOre": "1970400",
+        "fMonthlyNetOre": "4029600"
+      },
+      "derivation": [
+        "60,000 < 65,400 floor for high_earner in 2026 -> eligible = false",
+        "Shortfall = 65,400 - 60,000 = DKK 5,400.00/mo (540,000 øre)",
+        "Hypothetical 32.84% tax: AM = 4,800.00, 27%*(55,200) = 14,904.00, total = DKK 19,704.00, net = DKK 40,296.00"
+      ]
+    },
+    {
+      "id": "DK-LAW-SPEC-C3-2026-HIGH-100000",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "S2-KSL-48EF",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "monthlyGrossDkk": "100000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "fMonthlyAmOre": "800000",
+        "fMonthlyFlatTaxOre": "2484000",
+        "fMonthlyTotalTaxOre": "3284000",
+        "fMonthlyNetOre": "6716000",
+        "fAnnualTotalTaxOre": "39408000",
+        "fAnnualNetOre": "80592000"
+      },
+      "derivation": [
+        "100,000 >= 65,400 -> eligible = true",
+        "AM-bidrag (8%) = DKK 8,000.00 (800,000 øre)",
+        "27% flat A-tax on 92,000.00 = DKK 24,840.00 (2,484,000 øre)",
+        "Total monthly tax = DKK 32,840.00 (3,284,000 øre); net = DKK 67,160.00 (6,716,000 øre)"
+      ]
+    },
+    {
+      "id": "DK-LAW-SPEC-C4-2026-RESEARCHER-50000",
+      "kind": "eligibility",
+      "origin": "official-example",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "monthlyGrossDkk": "50000",
+        "track": "researcher",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "isPhdExempt": true,
+        "meetsSalaryThreshold": false,
+        "shortfallMonthlyOre": "1540000",
+        "fMonthlyAmOre": "400000",
+        "fMonthlyFlatTaxOre": "1242000",
+        "fMonthlyTotalTaxOre": "1642000",
+        "fMonthlyNetOre": "3358000"
+      },
+      "derivation": [
+        "Approved researcher track is exempt from the 65,400 kr./mo floor -> eligible = true",
+        "AM-bidrag (8%) = DKK 4,000.00; 27%*(46,000) = DKK 12,420.00",
+        "Total monthly tax = DKK 16,420.00 (1,642,000 øre); net = DKK 33,580.00 (3,358,000 øre)"
+      ]
+    },
+    {
+      "id": "DK-LAW-SPEC-C5-2026-84M-80000",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "monthlyGrossDkk": "80000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "fMonthlyTotalTaxOre": "2627200",
+        "fMonthlyNetOre": "5372800",
+        "fTotalTaxDurationOre": "220684800",
+        "fTotalNetDurationOre": "451315200",
+        "cumulativeForskerNetOre": "451315200"
+      },
+      "derivation": [
+        "80,000 >= 65,400 -> eligible = true",
+        "Monthly tax: AM 6,400 + 27%*(73,600 = 19,872) = DKK 26,272.00 (2,627,200 øre)",
+        "Monthly net: 80,000 - 26,272 = DKK 53,728.00 (5,372,800 øre)",
+        "84-month cumulative tax = 26,272 * 84 = DKK 2,206,848.00 (220,684,800 øre)",
+        "84-month cumulative net = 53,728 * 84 = DKK 4,513,152.00 (451,315,200 øre)"
+      ]
+    },
+    {
+      "id": "DK-EDGE-2026-65399-ONE-KR-SHORT",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/review.local/CODEX-REVIEW.md#DK-FORSKERORDNING-P2-001"
+      ],
+      "input": {
+        "monthlyGrossDkk": "65399",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": false,
+        "meetsSalaryThreshold": false,
+        "shortfallMonthlyOre": "100"
+      },
+      "derivation": [
+        "65,399 is exactly 1 kr. (100 øre) below the 2026 threshold of 65,400 kr.",
+        "eligible = false, shortfallMonthlyOre = 100"
+      ]
+    },
+    {
+      "id": "DK-EDGE-2025-77999-BELOW",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2025",
+      "evaluationDate": "2025-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/LAW-SPEC.md#3.2"
+      ],
+      "input": {
+        "monthlyGrossDkk": "77999",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": false,
+        "meetsSalaryThreshold": false,
+        "thresholdMonthlyOre": "7800000",
+        "shortfallMonthlyOre": "100"
+      },
+      "derivation": [
+        "2025 minimum monthly gross salary = DKK 78,000.00 (7,800,000 øre)",
+        "77,999 < 78,000 -> eligible = false, shortfall = 1 kr. (100 øre)"
+      ]
+    },
+    {
+      "id": "DK-EDGE-2025-78000-AT-FLOOR",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2025",
+      "evaluationDate": "2025-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen",
+        "docs/LAW-SPEC.md#3.2"
+      ],
+      "input": {
+        "monthlyGrossDkk": "78000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "meetsSalaryThreshold": true,
+        "thresholdMonthlyOre": "7800000",
+        "shortfallMonthlyOre": "0",
+        "fMonthlyTotalTaxOre": "2561520",
+        "fMonthlyNetOre": "5238480"
+      },
+      "derivation": [
+        "78,000 >= 78,000 floor in 2025 -> eligible = true, shortfall = 0",
+        "AM = 6,240.00; 27%*(71,760) = 19,375.20; total = 25,615.20 kr. (2,561,520 øre)",
+        "Net monthly = 78,000 - 25,615.20 = 52,384.80 kr. (5,238,480 øre)"
+      ]
+    },
+    {
+      "id": "DK-2026-ORDINARY-SKATTELOFT-27PCT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "dk-forskerordning/tools/verify.mjs"
+      ],
+      "input": {
+        "monthlyGrossDkk": "100000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "27.00",
+        "includeChurch": false
+      },
+      "expected": {
+        "mellemCapBp": "556",
+        "topCapBp": "750",
+        "oMellemSkatOre": "2573168",
+        "oTopSkatOre": "2445750",
+        "oTopTopSkatOre": "0"
+      },
+      "derivation": [
+        "Annual gross = 1,200,000; AM (8%) = 96,000; after AM = 1,104,000 kr. (110,400,000 øre)",
+        "2026 skråt skatteloft for bund + mellem + kommune = 44.57%; bund 12.01% + kommune 27.00% = 39.01%",
+        "Remaining cap for mellemskat = 44.57% - 39.01% = 5.56% (556 bp)",
+        "Mellemskat base = 1,104,000 - 641,200 = 462,800; tax = 462,800 * 0.0556 = 25,731.68 kr. (2,573,168 øre)",
+        "Remaining cap for topskat = 52.07% - (12.01% + 5.56% + 27.00%) = 7.50% (750 bp)",
+        "Topskat base = 1,104,000 - 777,900 = 326,100; tax = 326,100 * 0.0750 = 24,457.50 kr. (2,445,750 øre)"
+      ]
+    },
+    {
+      "id": "DK-2026-ORDINARY-TOPTOPSKAT-250K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "docs/KNOWLEDGE.md"
+      ],
+      "input": {
+        "monthlyGrossDkk": "250000",
+        "track": "high_earner",
+        "durationMonths": "12",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "annualGrossOre": "300000000",
+        "mellemCapBp": "749",
+        "topCapBp": "750",
+        "oTopTopSkatOre": "836500",
+        "fAnnualTotalTaxOre": "98520000"
+      },
+      "derivation": [
+        "Annual gross = 250,000 * 12 = 3,000,000 kr. (300,000,000 øre)",
+        "AM (8%) = 240,000 kr.; after AM = 2,760,000 kr.",
+        "Toptopskat (5%) above 2,592,700 kr. = (2,760,000 - 2,592,700) * 0.05 = 167,300 * 0.05 = 8,365.00 kr. (836,500 øre)",
+        "Forskerordning total annual tax = 3,000,000 * 0.3284 = 985,200.00 kr. (98,520,000 øre)"
+      ]
+    },
+    {
+      "id": "DK-2026-CHURCH-TAX-85K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF"
+      ],
+      "input": {
+        "monthlyGrossDkk": "85000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": true
+      },
+      "expected": {
+        "oBeskFradragOre": "6330000",
+        "oPersonfradragOre": "5410000",
+        "oKirkeSkatOre": "714270",
+        "oKommuneSkatOre": "20582470",
+        "fAnnualTotalTaxOre": "33496800"
+      },
+      "derivation": [
+        "Annual gross = 1,020,000; AM = 81,600; after AM = 938,400 kr.",
+        "Beskæftigelsesfradrag capped at 63,300; Personfradrag = 54,100",
+        "Taxable municipal/church base = 938,400 - 63,300 - 54,100 = 821,000 kr.",
+        "Kommuneskat (25.07%) = 821,000 * 0.2507 = 205,824.70 kr. (20,582,470 øre)",
+        "Kirkeskat (0.87%) = 821,000 * 0.0087 = 7,142.70 kr. (714,270 øre)"
+      ]
+    },
+    {
+      "id": "DK-2026-LOW-INCOME-ORDINARY-WINS-25K",
+      "kind": "comparison",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "docs/KNOWLEDGE.md"
+      ],
+      "input": {
+        "monthlyGrossDkk": "25000",
+        "track": "researcher",
+        "durationMonths": "12",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "fAnnualTotalTaxOre": "9852000",
+        "oTotalTaxOre": "9669125",
+        "annualSavingsOre": "-182875"
+      },
+      "derivation": [
+        "Annual gross = 300,000; AM = 24,000; after AM = 276,000",
+        "Forskerordning total = 300,000 * 0.3284 = 98,520.00 kr. (9,852,000 øre)",
+        "Ordinary: besk = 300,000 * 0.1275 = 38,250; person = 54,100",
+        "Bund = (276,000 - 54,100) * 0.1201 = 221,900 * 0.1201 = 26,650.19 kr. (2,665,019 øre)",
+        "Kommune = (276,000 - 38,250 - 54,100) * 0.2507 = 183,650 * 0.2507 = 46,041.055 -> 46,041.06 kr. (4,604,106 øre)",
+        "Ordinary total = 24,000 + 26,650.19 + 46,041.06 = 96,691.25 kr. (9,669,125 øre)",
+        "Annual savings (Forsker net - Ordinary net) = 96,691.25 - 98,520.00 = -1,828.75 kr. (-182,875 øre)"
+      ]
+    },
+    {
+      "id": "DK-2026-ZERO-SALARY",
+      "kind": "edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S1-skat.dk-forskerskatteordningen"
+      ],
+      "input": {
+        "monthlyGrossDkk": "0",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": false,
+        "shortfallMonthlyOre": "6540000",
+        "fMonthlyTotalTaxOre": "0",
+        "fMonthlyNetOre": "0",
+        "oTotalTaxOre": "0",
+        "oAnnualNetOre": "0",
+        "annualSavingsOre": "0"
+      },
+      "derivation": [
+        "Zero income produces zero AM, zero flat tax, zero ordinary tax, and zero net pay",
+        "High-earner shortfall equals full 2026 threshold DKK 65,400.00 (6,540,000 øre)"
+      ]
+    },
+    {
+      "id": "DK-2025-ORDINARY-PERSONFRADRAG-85K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2025",
+      "evaluationDate": "2025-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "dk-forskerordning/tools/verify.mjs"
+      ],
+      "input": {
+        "monthlyGrossDkk": "85000",
+        "track": "high_earner",
+        "durationMonths": "84",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "oPersonfradragOre": "5160000",
+        "oBeskFradragOre": "5560000",
+        "oMellemSkatOre": "0",
+        "oTopTopSkatOre": "0",
+        "topCapBp": "1499"
+      },
+      "derivation": [
+        "2025 Personfradrag = DKK 51,600.00 (5,160,000 øre); Beskæftigelsesfradrag cap = DKK 55,600.00 (5,560,000 øre)",
+        "2025 has no Mellemskat and no Toptopskat",
+        "2025 topskat cap = min(15.00%, 52.07% - 12.01% - 25.07%) = min(15.00%, 14.99%) = 14.99% (1499 bp)"
+      ]
+    },
+    {
+      "id": "DK-2026-ONE-MONTH-DURATION-80K",
+      "kind": "edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "docs/LAW-SPEC.md#3.1"
+      ],
+      "input": {
+        "monthlyGrossDkk": "80000",
+        "track": "high_earner",
+        "durationMonths": "1",
+        "kommunePct": "25.07",
+        "includeChurch": false
+      },
+      "expected": {
+        "checkedDurationMonths": "1",
+        "fTotalTaxDurationOre": "2627200",
+        "fTotalNetDurationOre": "5372800"
+      },
+      "derivation": [
+        "Single month (minimum duration = 1): total tax = 26,272.00 kr., total net = 53,728.00 kr."
+      ]
+    },
+    {
+      "id": "DK-BUGFIX-2025-NEG-HALF-UP-25K",
+      "kind": "regression",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "dk-forsker-2025",
+      "evaluationDate": "2025-01-01",
+      "sourceRefs": [
+        "S2-KSL-48EF",
+        "dk-forskerordning/calculator-kit-migration-differential"
+      ],
+      "input": {
+        "monthlyGrossDkk": "25000",
+        "track": "researcher",
+        "durationMonths": "12",
+        "kommunePct": "23.50",
+        "includeChurch": false
+      },
+      "expected": {
+        "eligible": true,
+        "fAnnualTotalTaxOre": "9852000",
+        "fMonthlyNetAvgOre": "1679000",
+        "oTotalTaxOre": "9501294",
+        "oMonthlyNetAvgOre": "1708226",
+        "annualSavingsOre": "-350706",
+        "monthlySavingsOre": "-29226"
+      },
+      "derivation": [
+        "Annual gross = 300,000; AM (8%) = 24,000; after AM = 276,000 kr.",
+        "Forskerordning: flat = 276,000 * 0.27 = 74,520; total = 98,520.00 kr.; monthly net = 16,790.00 kr. (1,679,000 øre)",
+        "Ordinary (2025): Personfradrag = 51,600; Beskæftigelsesfradrag = 300,000 * 0.1230 = 36,900",
+        "Bund = (276,000 - 51,600) * 0.1201 = 26,950.44; Kommune (23.50%) = 187,500 * 0.2350 = 44,062.50",
+        "Ordinary total = 24,000 + 26,950.44 + 44,062.50 = 95,012.94 kr.; monthly net = round_half_up(20,498,706 / 12) = 1,708,226 øre",
+        "Annual diff = -350,706 øre; symmetric HALF_UP monthly diff = -29,226 øre (matches 1,679,000 - 1,708,226; corrects legacy Math.round(-29225.5) = -29225 bug)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "DK-FORSKERORDNING-AMOUNT-001",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "min": "0",
+      "max": "200000000",
+      "grouped": [
+        "65,400",
+        6540000
+      ],
+      "extra": [
+        [
+          "65400.50",
+          6540050
+        ],
+        [
+          "2000000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "grossSalary": {
+        "basis": "DK-FORSKERORDNING-FIELD-GROSS",
+        "field": "monthlyGrossDkk",
+        "outputId": "fMonthlyNetOre",
+        "evaluationDate": "2026-01-01",
+        "valid": [
+          "80000",
+          5372800
+        ],
+        "cases": [
+          [
+            "-1",
+            null
+          ],
+          [
+            "",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "2000001",
+            null
+          ],
+          [
+            "0",
+            0
+          ]
+        ]
+      },
+      "duration": {
+        "basis": "DK-FORSKERORDNING-FIELD-DURATION",
+        "field": "durationMonths",
+        "outputId": "checkedDurationMonths",
+        "evaluationDate": "2026-01-01",
+        "valid": [
+          "84",
+          84
+        ],
+        "cases": [
+          [
+            "0",
+            null
+          ],
+          [
+            "85",
+            null
+          ],
+          [
+            "12.5",
+            null
+          ],
+          [
+            "",
+            null
+          ]
+        ]
+      },
+      "kommune": {
+        "basis": "DK-FORSKERORDNING-FIELD-KOMMUNE",
+        "field": "kommunePct",
+        "outputId": "checkedKommuneBp",
+        "evaluationDate": "2026-01-01",
+        "valid": [
+          "25.07",
+          2507
+        ],
+        "cases": [
+          [
+            "19.99",
+            null
+          ],
+          [
+            "30.01",
+            null
+          ],
+          [
+            "",
+            null
+          ],
+          [
+            "20.00",
+            2000
+          ],
+          [
+            "30.00",
+            3000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "threshold2026": {
+        "basis": "DK-FORSKERORDNING-BOUNDARY-2026-FLOOR",
+        "field": "monthlyGrossDkk",
+        "outputId": "eligible",
+        "evaluationDate": "2026-01-01",
+        "before": [
+          "65399",
+          false
+        ],
+        "at": [
+          "65400",
+          true
+        ],
+        "after": [
+          "65401",
+          true
+        ]
+      },
+      "threshold2025": {
+        "basis": "DK-FORSKERORDNING-BOUNDARY-2025-FLOOR",
+        "field": "monthlyGrossDkk",
+        "outputId": "eligible",
+        "evaluationDate": "2025-01-01",
+        "before": [
+          "77999",
+          false
+        ],
+        "at": [
+          "78000",
+          true
+        ],
+        "after": [
+          "78001",
+          true
+        ]
+      },
+      "skatteloft2026": {
+        "basis": "DK-FORSKERORDNING-BOUNDARY-SKATTELOFT-2026",
+        "field": "kommunePct",
+        "outputId": "mellemCapBp",
+        "evaluationDate": "2026-01-01",
+        "before": [
+          "25.05",
+          750
+        ],
+        "at": [
+          "25.06",
+          750
+        ],
+        "after": [
+          "25.07",
+          749
+        ]
+      }
+    },
+    "comparisons": {
+      "taxComparison": {
+        "basis": "DK-FORSKERORDNING-COMPARE-PLANS",
+        "field": "monthlyGrossDkk",
+        "outputId": "taxComparison",
+        "evaluationDate": "2026-01-01",
+        "quotes": [
+          {
+            "input": "25000",
+            "totals": [
+              9852000,
+              9669125
+            ]
+          },
+          {
+            "input": "45000",
+            "totals": [
+              17733600,
+              19148385
+            ]
+          },
+          {
+            "input": "85000",
+            "totals": [
+              33496800,
+              42792691
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

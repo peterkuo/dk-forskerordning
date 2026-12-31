@@ -3,6 +3,7 @@
 const el = id => document.getElementById(id);
 const storageKey = 'dk-forskerordning.language';
 const stateStorageKey = 'dk-forskerordning.state';
+const stateStorageV2Key = 'dk-forskerordning.state.v2';
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const toast = el('toast');
@@ -50,14 +51,22 @@ const DEFAULT_STATE = Object.freeze({
   startDate: '2026-01-01'
 });
 
+const stateStore = CalculatorKit.createRevisionSafeStorage({
+  appId: 'dk-forskerordning',
+  legacyKey: stateStorageKey,
+  v2Key: stateStorageV2Key,
+  targetSchemaVersion: 2,
+  defaultState: { schemaVersion: 2, ...DEFAULT_STATE },
+  validateV2: obj => Boolean(obj && obj.schemaVersion === 2 && isValidConfigShape(obj)),
+  transformV1ToV2: v1 => ({ schemaVersion: 2, ...normalizeConfig(v1) }),
+  projectV2ToV1: v2 => ({ lossless: true, v1State: normalizeConfig(v2) })
+});
+
 function loadInitialState() {
   const fromHash = decodeShareHash(location.hash);
+  const loaded = stateStore.load();
   if (fromHash) return fromHash;
-  try {
-    const saved = localStorage.getItem(stateStorageKey);
-    if (saved) return normalizeConfig(JSON.parse(saved));
-  } catch {}
-  return normalizeConfig(DEFAULT_STATE);
+  return normalizeConfig(loaded.state);
 }
 
 let state = loadInitialState();
@@ -87,7 +96,9 @@ function fmtPct(val) {
 }
 
 function saveState() {
-  try { localStorage.setItem(stateStorageKey, JSON.stringify(state)); } catch {}
+  try {
+    stateStore.save({ schemaVersion: 2, ...state });
+  } catch {}
 }
 
 function setMobileTab(tab) {
@@ -128,14 +139,16 @@ function renderCalculation() {
 
   const { forsker, ordinary } = res;
   const isGain = res.monthlySavingsOre >= 0;
+  const prefix = forsker.eligible ? '' : t.hypothetical;
+  document.querySelector('[data-text="breakdownTitle"]').textContent = prefix + t.breakdownTitle;
 
-  el('verdictLabel').textContent = isGain ? t.verdictLabel : t.verdictLossLabel;
+  el('verdictLabel').textContent = prefix + (isGain ? t.verdictLabel : t.verdictLossLabel);
   const mOut = el('monthlySavingsOut');
   mOut.textContent = fmtKr(res.monthlySavingsOre, true);
   mOut.classList.toggle('is-loss', !isGain);
 
   el('annualSavingsOut').textContent = fmtKr(res.annualSavingsOre, true);
-  el('cumSavingsLabel').textContent = t.cumSavingsLabel.replace('{n}', String(state.years));
+  el('cumSavingsLabel').textContent = prefix + t.cumSavingsLabel.replace('{n}', String(state.years));
   el('cumSavingsOut').textContent = fmtKr(res.cumulativeSavingsOre, true);
   el('forskerRateOut').textContent = fmtPct(forsker.effectiveRatePct);
   el('ordinaryRateOut').textContent = fmtPct(ordinary.effectiveRatePct);
@@ -192,7 +205,7 @@ function renderCalculation() {
   el('oNetMonth').textContent = fmtKr(ordinary.monthlyNetOre);
 
   // Horizon comparison bars
-  el('horizonTitle').textContent = t.horizonTitle.replace('{n}', String(state.years));
+  el('horizonTitle').textContent = prefix + t.horizonTitle.replace('{n}', String(state.years));
   el('horizonSub').textContent = t.horizonSub
     .replace('{n}', String(state.years))
     .replace('{months}', String(state.years * 12));
@@ -349,7 +362,7 @@ if (shareBtn) {
     const shareUrl = baseUrl ? baseUrl + hash : '';
     const monthlyGain = lastEval ? fmtKr(lastEval.monthlySavingsOre, true) : '';
     const cumGain = lastEval ? fmtKr(lastEval.cumulativeSavingsOre, true) : '';
-    const summaryText = `${t.appTitle} (${state.taxYear}, ${fmtNum(state.monthlyGrossDkk)} kr./mo): ${monthlyGain}/mo | ${state.years}y: ${cumGain}` +
+    const summaryText = (lastEval && !lastEval.forsker.eligible ? t.hypothetical : '') + `${t.appTitle} (${state.taxYear}, ${fmtNum(state.monthlyGrossDkk)} kr./mo): ${monthlyGain}/mo | ${state.years}y: ${cumGain}` +
       (shareUrl ? `\n${shareUrl}` : '');
 
     if (typeof navigator.share === 'function') {

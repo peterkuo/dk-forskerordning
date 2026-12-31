@@ -9,13 +9,17 @@
 - **2025 vs 2026 稅制結構大幅改變**：
   - 2026 年起非博士高薪關鍵人才門檻從 **78,000 kr./mo**（2025）大幅調降至 **65,400 kr./mo**（2026，不含 ATP、扣 AM-bidrag 前）。
   - 2026 年一般累進所得稅改為三階國家稅：Mellemskat（7.5% > 641,200 kr.）、Topskat（7.5% > 777,900 kr.）、Toptopskat（5.0% > 2,592,700 kr.），且受雙重上限（*skråt skatteloft*）節制：`Bundskat + Mellemskat + Kommuneskat ≤ 44.57%`，再加 `Topskat ≤ 52.07%`，而 `Toptopskat` 獨立疊加於上限之上。
-- **為什麼提供「損益平衡月薪（Break-even）」提示**：持有博士學位的研究員可豁免 65,400 kr. 薪資門檻，但在較低薪資區間（約 3.7–4 萬 kr./mo 以下），一般稅制的 Personfradrag 與 Beskæftigelsesfradrag 免稅額反而可能讓一般稅負低於 32.84% 平稅，故提供自動二分搜尋損益平衡點供參考。
-- **法規跨年度保護（R130）**：`calc.js` 導出 `LAW_META`（`reviewDue: '2027-01-01'`）；系統日期跨過 `reviewDue` 時自動顯示黃色 `#lawReviewBanner` 提醒核對 Skattestyrelsen 最新公告，同時維持開放試算舊年度。
+- **為什麼提供「損益平衡月薪（Break-even）」提示**：持有博士學位的研究員可豁免 65,400 kr. 薪資門檻，但在較低薪資區間（約 2.75–3.1 萬 kr./mo 以下，視市政稅與年度而異），一般稅制的 Personfradrag 與 Beskæftigelsesfradrag 免稅額反而可能讓一般稅負低於 32.84% 平稅，故提供自動二分搜尋損益平衡點供參考（委派 `kitEngine.evaluate` 計算並依年度／市政稅／教會稅快取，無第二套稅率公式）。
+- **月度法規公式與年度稅務基礎併存**：`descriptor.json` 同時輸出 `LAW-SPEC.md` §3.3 的逐月公式節點（`fMonthlyAmOre`、`fMonthlyFlatTaxOre`、`fMonthlyTotalTaxOre`、`fMonthlyNetOre`、`fTotalTaxDurationOre`、`fTotalNetDurationOre`）與丹麥年度申報基礎（`fAnnual*`、`o*`、`annualSavingsOre`、`monthlySavingsOre`），消除非 25 倍數月薪之月／年尾差混淆。
+- **法規跨年度保護（R130）與覆核日未順延**：`LAW_META.reviewDue` 維持 `'2027-01-01'`（與原碼及 `verify.mjs` 一致，未因換代順延至 `LAW-SPEC.md` 中的 `2027-01-15`）；UTC 系統日期達 `2027-01-01` 後自動顯示黃色 `#lawReviewBanner` 提醒核對 Skattestyrelsen 最新公告，同時維持開放試算 2025/2026 年度。
+- **`#fragment` 分享契約與 `privacy.share`**：既有 `#share` 按鈕將參數寫入純前端 `#hash`（不經伺服器），依 A 軌慣例於 `descriptor.json` 明確宣告 `privacy.share="allowlist"`（涵蓋 5 個分享參數），通過 `stability-lint --strict` 且完整保留舊分享連結相容性。
 
 ## ⭐ 核心決策與踩坑解法
-- **整數 øre 與 `Date.UTC()`**：所有 DKK 金額在 `calc.js` 統一乘以 100 化為整數 øre 計算，並以 `amBidragOre + flatTaxOre + annualNetOre === annualGrossOre` 確保零尾差守恆；84 個月結束日採 `Date.UTC()` 加月末夾緊，2024-02-29 起算可準確落於 2031-02-28。
-- **`LAW_META` 靜態掃描規則**：`stability-lint.mjs` 掃描 `LAW_META` 時會取第一個 `}` 作為物件邊界，故 `LAW_META` 不可含巢狀 `{}`，且 `reviewDue` 在所有合併 JS 中需至少出現 2 次（定義 + 檢查邏輯）。
-- **列印顯示與隱藏橫幅互斥修復**：依 R161 將 `[hidden] { display: none !important; }` 包在 `@media screen` 內，並於 `@media print` 補上 `.law-banner[hidden] { display: none !important; }`，防止 `display: flex` 在列印時蓋過未到期的 `[hidden]` 警示條。
+- **A 軌 `calculator-kit` 單一真相來源**：`calc.js` 委派 `calc-kit.js` + `calc-descriptor.js` 執行全部稅務 BigInt øre 計算，僅保留 UTC `computeSchemeEndDate`、快取式 `findBreakEvenMonthlyDkk`、`isLawReviewDue` 與 `#hash` 編解碼。
+- **修正舊版 JS `Math.round(-x.5)` 負半整數不對稱缺陷**：5,003 組三方對拍抓出 50 組 `annualSavingsOre < 0 && (-annualSavingsOre) % 12 === 6` 時舊版 `Math.round(-29225.5)` 回傳 `-29225`，與 `fMonthlyNetOre - oMonthlyNetOre = -29226` 差 1 øre。改用 `calculator-kit` 對稱 `HALF_UP`（`-29226`）後精確一致，並入帳永久回歸案例 `DK-BUGFIX-2025-NEG-HALF-UP-25K`。
+- **無損雙向儲存遷移**：以 `CalculatorKit.createRevisionSafeStorage` 保留既有鍵 `dk-forskerordning.state` 唯讀遷移並鏡像回寫至 `dk-forskerordning.state.v2`，損毀 JSON 或未來 `schemaVersion > 2` 一律原樣保留不覆寫；回退舊版仍可讀取最新資料。
+- **`compare.cost` 對應 R230 `comparison` probe**：`batch-regression.mjs` 的 `comparison` 檢驗採 `Math.min(...totals)`，因此比較兩方案時以 `compare.cost` 比較年總稅負（`fAnnualTotalTaxOre` vs `oTotalTaxOre`），在相同年薪下等價於最大化淨領。
+- **`LAW_META` 靜態掃描與列印防護**：`LAW_META` 不可含巢狀 `{}` 且 `reviewDue` 需至少出現 2 次；`@media print` 頂端補齊 `[hidden] { display: none !important; }`（R202），防止列印時覆蓋隱藏狀態。
 
 ## 📥 近期收件區
-- 無待處理變更。已於第 2 輪評審團 2.1 獲 **95 / 100**（零 P0/P1），待 GH 發布員統一建倉與上架。
+- `v002` 已完成 `calculator-kit` 同位取代與 `DK-FORSKERORDNING-P2-001` 合併，待後續 2027 年 Skattestyrelsen 公告後新增 `dk-forsker-2027` `ruleSet`。

@@ -422,3 +422,72 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit migration: symmetric HALF_UP bugfix, oracle parity & non-destructive v1->v2 rollback', () => {
+  const CK = createRequire(import.meta.url)('../calc-kit.js');
+  const desc = createRequire(import.meta.url)('../calc-descriptor.js');
+  const oracles = JSON.parse(read('tools/oracles/index.json'));
+  const engine = CK.createCalculatorEngine(desc);
+
+  for (const oc of oracles.cases) {
+    const res = engine.evaluate(oc.input, { evaluationDate: oc.evaluationDate });
+    assert.equal(res.actionsAllowed, true, oc.id);
+    for (const [k, exp] of Object.entries(oc.expected)) {
+      const got = typeof res.snapshot.outputs[k] === 'bigint' ? res.snapshot.outputs[k].toString() : res.snapshot.outputs[k];
+      assert.equal(got, exp, `${oc.id}.${k}`);
+    }
+  }
+
+  // Permanent regression for legacy JS Math.round(-29225.5) = -29225 asymmetry bug
+  const negHalf = calc.evaluateComparison({
+    taxYear: '2025', monthlyGrossDkk: 25000, kommunePct: 23.5,
+    includeChurch: false, isPhdExempt: true, years: 1, startDate: '2025-01-01'
+  });
+  assert.equal(negHalf.annualSavingsOre, -350706);
+  assert.equal(negHalf.monthlySavingsOre, -29226);
+  assert.equal(negHalf.forsker.monthlyNetOre - negHalf.ordinary.monthlyNetOre, -29226);
+
+  // Non-destructive v1 -> v2 migration + corrupt/future preservation
+  const backing = new Map([[
+    'dk-forskerordning.state',
+    JSON.stringify({ taxYear: '2025', monthlyGrossDkk: 92000, kommunePct: 23.5, includeChurch: true, isPhdExempt: false, years: 5, startDate: '2025-02-01' })
+  ]]);
+  const adapter = {
+    get: k => (backing.has(k) ? backing.get(k) : null),
+    set: (k, v) => { backing.set(k, String(v)); return true; },
+    remove: k => { backing.delete(k); return true; }
+  };
+  const store = CK.createRevisionSafeStorage({
+    appId: 'dk-forskerordning',
+    legacyKey: 'dk-forskerordning.state',
+    v2Key: 'dk-forskerordning.state.v2',
+    targetSchemaVersion: 2,
+    defaultState: { schemaVersion: 2, ...calc.normalizeConfig({}) },
+    validateV2: o => Boolean(o && o.schemaVersion === 2 && calc.isValidConfigShape(o)),
+    transformV1ToV2: v1 => ({ schemaVersion: 2, ...calc.normalizeConfig(v1) }),
+    projectV2ToV1: v2 => ({ lossless: true, v1State: calc.normalizeConfig(v2) }),
+    adapter
+  });
+  const mig = store.load();
+  assert.equal(mig.status, 'migrated-v1-to-v2');
+  assert.equal(mig.state.monthlyGrossDkk, 92000);
+  const saveRes = store.save({ schemaVersion: 2, ...mig.state, monthlyGrossDkk: 115000 });
+  assert.equal(saveRes.saved, true);
+  assert.equal(JSON.parse(backing.get('dk-forskerordning.state')).monthlyGrossDkk, 115000);
+
+  // Corrupt v2 must remain preserved untouched
+  backing.set('dk-forskerordning.state.v2', '{bad');
+  const badStore = CK.createRevisionSafeStorage({
+    appId: 'dk-forskerordning',
+    legacyKey: 'dk-forskerordning.state',
+    v2Key: 'dk-forskerordning.state.v2',
+    targetSchemaVersion: 2,
+    defaultState: { schemaVersion: 2, ...calc.normalizeConfig({}) },
+    validateV2: o => Boolean(o && o.schemaVersion === 2 && calc.isValidConfigShape(o)),
+    transformV1ToV2: v1 => ({ schemaVersion: 2, ...calc.normalizeConfig(v1) }),
+    projectV2ToV1: v2 => ({ lossless: true, v1State: calc.normalizeConfig(v2) }),
+    adapter
+  });
+  assert.equal(badStore.load().status, 'corrupt-v2-preserved');
+  assert.equal(backing.get('dk-forskerordning.state.v2'), '{bad');
+});
